@@ -1,0 +1,20 @@
+{
+  "$schema": "https://docs.page/schema.json",
+  "name": "Portrait Preflight (Go)",
+  "description": "Offline portrait image resolution, crop margin, brightness, and sharpness checks in Go.",
+  "theme": {
+    "primary": "#0f766e",
+    "primaryDark": "#5eead4"
+  },
+  "sidebar": [
+    {
+      "group": "Go Guide",
+      "pages": [
+        {
+          "title": "Portrait Preflight Guide",
+          "href": "/"
+        }
+      ]
+    }
+  ]
+}
