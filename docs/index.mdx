@@ -1,0 +1,95 @@
+# Portrait Preflight for Go
+
+`github.com/facelookup/portrait-preflight-go` is a zero-dependency Go library for validating portrait photo readiness—dimensions, face crop margins, brightness, sharpness, and PNG/JPEG header integrity—before running a reverse image or face search.
+
+Maintained by the [Face Lookup](https://facelookup.net/) team to document our offline upload readiness guidelines for authorized portrait searches. All checks run locally and assess technical image quality only; they do not verify identity or call external services.
+
+## Install
+
+```sh
+go get github.com/facelookup/portrait-preflight-go@v0.1.0
+```
+
+Requires Go 1.22 or newer.
+
+## Default Readiness Thresholds
+
+| Check | Default Threshold | Outcome on Miss |
+| --- | --- | --- |
+| Image shortest edge | `>= 320px` | `reject` |
+| Face bounding box edge | `>= 96px` | `reject` |
+| File size | `<= 10 MB` | `reject` |
+| Framing edge margin | `>= 8%` of face width/height | `warning` |
+| Mean luminance (`0..255`) | `40..225` | `warning` |
+| Sharpness variance | `>= 35.0` | `warning` |
+
+## Evaluate One Portrait
+
+```go
+package main
+
+import (
+	"fmt"
+
+	preflight "github.com/facelookup/portrait-preflight-go"
+)
+
+func main() {
+	luma := 132.0
+	sharpness := 95.0
+
+	report, err := preflight.Evaluate(preflight.PortraitInput{
+		Width:        1080,
+		Height:       1350,
+		Format:       "jpeg",
+		FileBytes:    380_000,
+		Face:         &preflight.Box{X: 340, Y: 280, Width: 400, Height: 440},
+		MeanLuma:     &luma,
+		SharpnessVar: &sharpness,
+	}, preflight.DefaultThresholds())
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Printf("status=%s score=%d crop=%dx%d\n",
+		report.Status, report.Score,
+		report.RecommendedCrop.Width, report.RecommendedCrop.Height,
+	)
+}
+```
+
+Expected output:
+
+```text
+status=ready score=100 crop=680x748
+```
+
+## Check PNG or JPEG Headers Without Full Decoding
+
+`CheckImageHeader(r io.Reader)` uses Go's standard library `image.DecodeConfig` to read dimensions and format while rejecting truncated or malformed streams:
+
+```go
+meta, err := preflight.CheckImageHeader(file)
+if err != nil {
+	// Reject truncated or unsupported input before further processing
+}
+```
+
+## Handling Invalid Geometry
+
+Malformed values return an explicit error instead of a misleading score:
+
+```go
+_, err := preflight.Evaluate(preflight.PortraitInput{
+	Width: 500,
+	Height: 500,
+	Face: &preflight.Box{X: 450, Y: 100, Width: 100, Height: 100},
+}, preflight.DefaultThresholds())
+// err -> "preflight: face box exceeds image bounds"
+```
+
+## Source & License
+
+- Repository: [github.com/facelookup/portrait-preflight-go](https://github.com/facelookup/portrait-preflight-go)
+- Go package reference: [pkg.go.dev/github.com/facelookup/portrait-preflight-go](https://pkg.go.dev/github.com/facelookup/portrait-preflight-go)
+- License: MIT
